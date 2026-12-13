@@ -80,6 +80,19 @@
         "data": {
           "daily_variables": "Daily variables"
         }
+      },
+      "night_correction": {
+        "title": "Night temperature correction",
+        "description": "Optional site-specific correction for clear, calm nights, when global models forecast too warm. Applied to hourly forecast temperatures at night (sun below −3°) and to each day's low. Fit the coefficients for your location against a local sensor; with all coefficients at 0 nothing changes.\n\ncorr = intercept + clear·a + calm·b + clear·calm·c + clear·calm·min(h,12)/12·d + (100−RH)/100·e\nclear = 1 − cloud/100, calm = exp(−wind km/h / 10), h = hours since sunset.",
+        "data": {
+          "night_correction": "Enable night correction",
+          "nc_intercept": "Intercept (K)",
+          "nc_clear": "a: clear sky",
+          "nc_calm": "b: calm wind",
+          "nc_clear_calm": "c: clear × calm",
+          "nc_late": "d: clear × calm × hours since sunset",
+          "nc_dry": "e: dry air"
+        }
       }
     }
   }

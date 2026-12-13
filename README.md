@@ -79,13 +79,24 @@ The integration is configured through a five-step UI wizard.
 
 ### Steps 3–5 — Variables
 
-Enter variable names separated by commas. Leaving a field blank creates no sensors for that category.
+Tick the variables you want. Leaving a step empty creates no sensors for that category.
 
 - **Step 3** — Current variables (real-time)
 - **Step 4** — Hourly variables
 - **Step 5** — Daily variables
 
 All settings can be changed at any time via **Settings → Devices & Services → Open-Meteo Advanced → Configure**.
+
+### Night temperature correction (optional, Configure only)
+
+Global models often forecast clear, calm nights too warm, because they underestimate radiative cooling near the ground. The last Configure step lets you switch on a site-specific correction for the weather entity's hourly temperatures at night (sun below −3°). Each day's low is lowered to match.
+
+```
+corr = intercept + a·clear + b·calm + c·clear·calm + d·clear·calm·min(h,12)/12 + e·(100−RH)/100
+clear = 1 − cloud/100    calm = exp(−wind_kmh / 10)    h = hours since sunset
+```
+
+The coefficients are specific to your location and model: fit them against a reliable local sensor, for example with Open-Meteo's Previous Runs API. With all coefficients at 0, or with the switch off, nothing changes. Per-variable sensors are not corrected. The weather entity shows `night_correction` and `night_correction_now` (K) as attributes.
 
 ---
 

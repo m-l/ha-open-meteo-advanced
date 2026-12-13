@@ -22,6 +22,16 @@ DEFAULT_PAST_DAYS = 0
 
 CONF_WEATHER_ENTITY = "weather_entity"
 
+# Optional night-time correction of hourly forecast temperatures (see correction.py)
+CONF_NIGHT_CORR = "night_correction"
+CONF_NC_INTERCEPT = "nc_intercept"
+CONF_NC_CLEAR = "nc_clear"
+CONF_NC_CALM = "nc_calm"
+CONF_NC_CLEAR_CALM = "nc_clear_calm"
+CONF_NC_LATE = "nc_late"
+CONF_NC_DRY = "nc_dry"
+NC_COEFF_KEYS = [CONF_NC_INTERCEPT, CONF_NC_CLEAR, CONF_NC_CALM, CONF_NC_CLEAR_CALM, CONF_NC_LATE, CONF_NC_DRY]
+
 API_BASE_URL = "https://api.open-meteo.com/v1/forecast"
 
 # Variables always fetched when the weather entity is enabled

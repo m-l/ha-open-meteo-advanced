@@ -95,10 +95,14 @@ class OpenMeteoWeatherEntity(CoordinatorEntity[OpenMeteoCoordinator], WeatherEnt
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {
+        attrs: dict[str, Any] = {
             "weather_model": model_display_name(self._model_id),
             "weather_model_id": self._model_id,
+            "night_correction": self._weather.get("night_correction", False),
         }
+        if "night_correction_now" in self._weather:
+            attrs["night_correction_now"] = self._weather["night_correction_now"]
+        return attrs
 
     @property
     def _weather(self) -> dict[str, Any]:

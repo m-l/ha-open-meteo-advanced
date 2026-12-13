@@ -22,6 +22,8 @@ from .const import (
     CONF_PAST_DAYS,
     CONF_UPDATE_INTERVAL,
     CONF_WEATHER_ENTITY,
+    CONF_NIGHT_CORR,
+    NC_COEFF_KEYS,
     CURRENT_VARIABLES,
     DAILY_VARIABLES,
     DEFAULT_FORECAST_DAYS,
@@ -66,6 +68,11 @@ _MODEL_SELECTOR = selector.SelectSelector(
         multiple=False,
         mode=selector.SelectSelectorMode.DROPDOWN,
     )
+)
+
+
+_COEFF_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(min=-20, max=20, step=0.001, mode=selector.NumberSelectorMode.BOX)
 )
 
 
@@ -267,8 +274,27 @@ class OpenMeteoOptionsFlow(config_entries.OptionsFlow):
     ) -> dict:
         if user_input is not None:
             self._data[CONF_DAILY_VARS] = user_input.get(CONF_DAILY_VARS, [])
-            return self.async_create_entry(title="", data=self._data)
+            return await self.async_step_night_correction()
 
         schema = vol.Schema({vol.Optional(CONF_DAILY_VARS): _variable_selector(DAILY_VARIABLES)})
         suggested = {CONF_DAILY_VARS: self._data.get(CONF_DAILY_VARS, [])}
         return self.async_show_form(step_id="daily_vars", data_schema=self._suggest(schema, suggested))
+
+    async def async_step_night_correction(
+        self, user_input: dict[str, Any] | None = None
+    ) -> dict:
+        if user_input is not None:
+            self._data[CONF_NIGHT_CORR] = bool(user_input.get(CONF_NIGHT_CORR, False))
+            for key in NC_COEFF_KEYS:
+                self._data[key] = float(user_input.get(key, 0.0) or 0.0)
+            return self.async_create_entry(title="", data=self._data)
+
+        fields: dict[Any, Any] = {vol.Required(CONF_NIGHT_CORR): bool}
+        for key in NC_COEFF_KEYS:
+            fields[vol.Required(key)] = _COEFF_SELECTOR
+        suggested: dict[str, Any] = {CONF_NIGHT_CORR: self._data.get(CONF_NIGHT_CORR, False)}
+        for key in NC_COEFF_KEYS:
+            suggested[key] = self._data.get(key, 0.0)
+        return self.async_show_form(
+            step_id="night_correction", data_schema=self._suggest(vol.Schema(fields), suggested)
+        )

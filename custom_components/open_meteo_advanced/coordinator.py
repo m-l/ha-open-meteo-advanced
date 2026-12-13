@@ -21,6 +21,7 @@ from .const import (
     CONF_LATITUDE,
     CONF_LONGITUDE,
     CONF_MODEL,
+    CONF_NIGHT_CORR,
     CONF_PAST_DAYS,
     CONF_WEATHER_ENTITY,
     CURRENT_VARIABLES,
@@ -28,11 +29,13 @@ from .const import (
     DEFAULT_FORECAST_DAYS,
     DOMAIN,
     HOURLY_VARIABLES,
+    NC_COEFF_KEYS,
     WEATHER_CURRENT_VARS,
     WEATHER_DAILY_VARS,
     WEATHER_HOURLY_VARS,
     wmo_to_ha_condition,
 )
+from .correction import NightCorrection, hourly_corrections
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -234,8 +237,11 @@ class OpenMeteoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         max_hourly = forecast_days * 24
         max_daily = forecast_days
         current_raw = raw.get("current", {})
+        night_params = _night_params(opts)
+        corrected_min: dict[str, float] = {}
 
         weather: dict[str, Any] = {
+            "night_correction": night_params is not None,
             "temperature": current_raw.get("temperature_2m"),
             "humidity": current_raw.get("relative_humidity_2m"),
             "apparent_temperature": current_raw.get("apparent_temperature"),
@@ -271,13 +277,27 @@ class OpenMeteoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             h_cloud = hourly_raw.get("cloud_cover", [])
             h_humidity = hourly_raw.get("relative_humidity_2m", [])
 
+            corrections = [0.0] * (end - start)
+            if night_params is not None:
+                corrections = hourly_corrections(
+                    h_times[start:end], h_cloud[start:end], h_wind[start:end],
+                    h_humidity[start:end], raw.get("utc_offset_seconds", 0),
+                    float(opts[CONF_LATITUDE]), float(opts[CONF_LONGITUDE]), night_params,
+                )
+                weather["night_correction_now"] = round(corrections[0], 1) if corrections else 0.0
+
             for i in range(start, end):
                 code = h_code[i] if i < len(h_code) else None
+                temp = h_temp[i] if i < len(h_temp) else None
+                if temp is not None and night_params is not None:
+                    temp = round(temp + corrections[i - start], 1)
+                    day = h_times[i][:10]
+                    corrected_min[day] = min(corrected_min.get(day, temp), temp)
                 # Assume day for hourly forecasts (no is_day in hourly by default)
                 weather["hourly_forecast"].append({
                     "datetime": f"{h_times[i]}:00",
                     "condition": wmo_to_ha_condition(code),
-                    "native_temperature": h_temp[i] if i < len(h_temp) else None,
+                    "native_temperature": temp,
                     "native_wind_speed": h_wind[i] if i < len(h_wind) else None,
                     "wind_bearing": h_bearing[i] if i < len(h_bearing) else None,
                     "precipitation_probability": h_precip_prob[i] if i < len(h_precip_prob) else None,
@@ -305,11 +325,16 @@ class OpenMeteoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             for i in range(start, end):
                 code = d_code[i] if i < len(d_code) else None
+                low = d_min[i] if i < len(d_min) else None
+                # Corrected hourly temperatures can only lower the day's minimum:
+                # the hourly series may not cover the whole day (it starts now).
+                if low is not None and d_times[i] in corrected_min:
+                    low = min(low, corrected_min[d_times[i]])
                 weather["daily_forecast"].append({
                     "datetime": f"{d_times[i]}T00:00:00",
                     "condition": wmo_to_ha_condition(code),
                     "native_temperature": d_max[i] if i < len(d_max) else None,
-                    "native_templow": d_min[i] if i < len(d_min) else None,
+                    "native_templow": low,
                     "native_wind_speed": d_wind[i] if i < len(d_wind) else None,
                     "wind_bearing": d_bearing[i] if i < len(d_bearing) else None,
                     "native_precipitation": d_precip[i] if i < len(d_precip) else None,
@@ -317,6 +342,14 @@ class OpenMeteoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 })
 
         return weather
+
+
+def _night_params(opts: dict[str, Any]) -> NightCorrection | None:
+    """The configured night correction, or None when it is switched off."""
+    if not opts.get(CONF_NIGHT_CORR, False):
+        return None
+    c = [float(opts.get(k, 0.0) or 0.0) for k in NC_COEFF_KEYS]
+    return NightCorrection(*c)
 
 
 def _m_to_km(value: float | None) -> float | None:
