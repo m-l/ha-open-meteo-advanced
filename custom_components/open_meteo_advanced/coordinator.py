@@ -284,7 +284,14 @@ class OpenMeteoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     h_humidity[start:end], raw.get("utc_offset_seconds", 0),
                     float(opts[CONF_LATITUDE]), float(opts[CONF_LONGITUDE]), night_params,
                 )
-                weather["night_correction_now"] = round(corrections[0], 1) if corrections else 0.0
+                now_corr = corrections[0] if corrections else 0.0
+                weather["night_correction_now"] = round(now_corr, 1)
+                # Apply the same correction to the current temperature so the
+                # "now" value matches the corrected hourly forecast.
+                cur_temp = weather.get("temperature")
+                if cur_temp is not None:
+                    weather["temperature_raw"] = cur_temp
+                    weather["temperature"] = round(cur_temp + now_corr, 1)
 
             for i in range(start, end):
                 code = h_code[i] if i < len(h_code) else None

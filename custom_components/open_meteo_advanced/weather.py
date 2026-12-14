@@ -102,6 +102,8 @@ class OpenMeteoWeatherEntity(CoordinatorEntity[OpenMeteoCoordinator], WeatherEnt
         }
         if "night_correction_now" in self._weather:
             attrs["night_correction_now"] = self._weather["night_correction_now"]
+        if "temperature_raw" in self._weather:
+            attrs["temperature_raw"] = self._weather["temperature_raw"]
         return attrs
 
     @property
